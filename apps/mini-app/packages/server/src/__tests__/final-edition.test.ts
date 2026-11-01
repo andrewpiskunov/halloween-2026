@@ -1,0 +1,14 @@
+import {afterEach,expect,test} from 'vitest';
+import {attachHiddenScenario} from '../scenario';
+import {EventStore} from '../store';
+import {Game} from '../game';
+import {content,gm,testOpts} from './fixtures';
+import {parseCommandMessage} from '../ws';
+import type {Content,Command} from '@fair/shared';
+const stores:EventStore[]=[];afterEach(()=>{for(const s of stores.splice(0))s.close();});
+const db=()=>{const s=new EventStore(':memory:');stores.push(s);return s;};
+const loaded=attachHiddenScenario(content);
+const next:Content={...loaded,hidden17:{...loaded.hidden17!,rulesVersion:2}};
+const legacy:Content={...loaded,hidden17:{...loaded.hidden17!,rulesVersion:undefined}};
+test('старый журнал не получает новые деньги/правила при рестарте; reset включает редакцию2',async()=>{const store=db(),opts={...testOpts(),hidden17:true},g=Game.open(store,legacy,opts);await g.submit('present',{type:'player.setPresent',roleKey:'o1',present:true},gm);await g.submit('open',{type:'session.open'},gm);expect(g.state().players.o1.gold).toBe(6);const before=structuredClone(g.state()),resumed=Game.open(store,next,opts);expect(resumed.state()).toEqual(before);expect(resumed.state().hidden17!.rulesVersion).toBeUndefined();expect((await resumed.submit('reset',{type:'session.reset'},gm)).ok).toBe(true);await resumed.submit('present2',{type:'player.setPresent',roleKey:'o1',present:true},gm);await resumed.submit('open2',{type:'session.open'},gm);expect(resumed.state().hidden17!.rulesVersion).toBe(2);expect(resumed.state().players.o1.gold).toBe(8);expect(Game.open(store,next,opts).state()).toEqual(resumed.state());});
+test('новые команды принимаются websocket; предупреждение идемпотентно и воспроизводимо',async()=>{const store=db(),opts={...testOpts(),hidden17:true},g=Game.open(store,next,opts);await g.submit('present',{type:'player.setPresent',roleKey:'o1',present:true},gm);await g.submit('open',{type:'session.open'},gm);const commands:Command[]=[{type:'fair.ritual.announce'},{type:'fair.ritual.cancel-announcement'},{type:'fair.help.resolve',effect:'seed',beneficiary:'o2',mode:'free',note:'Просьба'},{type:'fair.portion.resolve',owner:'o6',effect:'focus',note:'Согласие'},{type:'hidden17.ritual.ward',against:'attempt'}];for(const cmd of commands)expect(parseCommandMessage(JSON.stringify({kind:'cmd',id:'test',cmd}))).toHaveProperty('cmd');const a=await g.submit('announce',commands[0],gm),b=await g.submit('announce',commands[0],gm);expect(a.ok).toBe(true);expect(b).toEqual(a);const deadline=g.state().hidden17!.fair!.ritualAnnouncement!.deadline;opts.clock.now+=10000;await g.submit('again',commands[0],gm);expect(g.state().hidden17!.fair!.ritualAnnouncement!.deadline).toBe(deadline);expect(Game.open(store,next,opts).state()).toEqual(g.state());expect(g.state().players.o1.gold).toBe(8);});
