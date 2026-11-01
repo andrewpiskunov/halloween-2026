@@ -1,3 +1,4 @@
+import { FINAL_RULES } from '../final-rules';
 import { newFair } from '../fair';
 import { finalRitualReadiness, ritualEffectGroup, COMPONENT_EFFECTS } from '../final-rules';
 import { newNarrative } from './narrative';
@@ -295,8 +296,8 @@ export function hiddenDecide(state: GameState, content: Content, command: Comman
         master(); step('assembly'); const shards = r.circle.map(id => s.items[id]).filter(i => i?.kind === 'shard' && !r.extinguished.includes(i.ref) && i.owner.type === 'player' && s.players[i.owner.key]?.present && (h.rulesVersion!==2||(i.reservedFor==='hidden17:ritual'&&h.fair?.participants?.includes(i.owner.key))));
         const focusAvailable=(id:string)=>{const i=s.items[id];return i?.kind==='focus'&&i.reservedFor==='hidden17:ritual'&&i.owner.type==='player'&&s.players[i.owner.key]?.present&&(h.rulesVersion!==2||h.fair?.participants?.includes(i.owner.key));};
         const focuses=h.rulesVersion===2?[...new Set(r.focuses)].filter(focusAvailable):r.focuses;
-        requireThat(new Set(shards.map(i => i.ref)).size >= 3 && focuses.length >= 2, 'Нужны три разные целые части и два Фокуса');
-        for (const id of focuses.slice(0, 2)) { requireThat(focusAvailable(id), 'Фокус недоступен'); delete s.items[id]; }
+        requireThat(new Set(shards.map(i => i.ref)).size >= FINAL_RULES.shards && focuses.length >= FINAL_RULES.focuses, 'Нужны три разные целые части и два Фокуса');
+        for (const id of focuses.slice(0, FINAL_RULES.focuses)) { requireThat(focusAvailable(id), 'Фокус недоступен'); delete s.items[id]; }
         for (const id of r.focuses) if(s.items[id]?.reservedFor==='hidden17:ritual')delete s.items[id].reservedFor; r.focuses = []; r.step = 'powder'; break;
       }
       case 'hidden17.ritual.formula': { player(); step('powder'); if(h.fair) requireThat(h.narrative?.knowledge[key]?.includes('joining'), 'Вы ещё не знаете формулу', 'forbidden'); requireThat(cmd.text.trim() === content.hidden17.ritual.formula, 'Прочтите формулу с надписи'); r.formulaSpoken = true; r.step = 'choices'; break; }

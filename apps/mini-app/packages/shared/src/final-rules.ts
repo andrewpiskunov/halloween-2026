@@ -24,7 +24,7 @@ export function finalRitualReadiness(s:GameState,now:number):FinalRitualReadines
  if(s.clock.pausedAt!==undefined)reasons.push('Ярмарка на паузе');
  if(deadline===undefined||now<deadline)reasons.push('Сначала объявите и выдержите последние пять минут');
  if(!joining)reasons.push('Нужен прибывший по действующей заявке знаток обряда');
- if(shards<3||focuses<2)reasons.push('Нужны три разные целые зарезервированные части и два Фокуса допущенных участников');
+ if(shards<FINAL_RULES.shards||focuses<FINAL_RULES.focuses)reasons.push('Нужны три разные целые зарезервированные части и два Фокуса допущенных участников');
  if(Object.values(f?.destruction??{}).some(d=>['pending','active'].includes(d.status)))reasons.push('Сначала завершите сцены с осколками');
  if(Object.values(h?.dice??{}).some(d=>d.status==='started'))reasons.push('Сначала закончите начатые броски');
  return {ready:!reasons.length,reasons,participants,shards,focuses,joining,...(deadline===undefined?{}:{deadline})};
